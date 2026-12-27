@@ -1,0 +1,6 @@
+{
+  "name": "Chiến Tuyến Xác Sống",
+  "description": "Trò chơi phòng thủ đường thẳng theo phong cách The Battle Cats: triển khai đội hình phòng thủ, nâng cấp ví năng lượng và khai hỏa pháo xung kích đẩy lùi lũ thây ma.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
