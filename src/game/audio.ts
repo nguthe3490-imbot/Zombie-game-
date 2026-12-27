@@ -135,6 +135,38 @@ class SoundEngine {
     this.tone(720, 960, 0.08, 'sine', 0.06, 0.05);
   }
 
+  playZombieTurn(): void {
+    if (!this.canPlay('zturn', 110)) return;
+    this.tone(140, 260, 0.22, 'sawtooth', 0.09, 0);
+    this.tone(210, 120, 0.26, 'triangle', 0.1, 0.08);
+    this.noise(0.18, 520, 0.1, 'bandpass', 0.02);
+  }
+
+  playMeatEat(): void {
+    if (!this.canPlay('meateat', 100)) return;
+    this.tone(160, 340, 0.16, 'sawtooth', 0.11, 0);
+    this.tone(280, 480, 0.18, 'triangle', 0.1, 0.06);
+  }
+
+  playPoison(): void {
+    if (!this.canPlay('poison', 110)) return;
+    this.tone(520, 180, 0.16, 'sine', 0.09, 0);
+    this.noise(0.14, 1400, 0.08, 'highpass');
+  }
+
+  playKnightCharge(): void {
+    if (!this.canPlay('knightcharge', 180)) return;
+    this.tone(180, 68, 0.3, 'sawtooth', 0.18, 0);
+    this.tone(420, 160, 0.22, 'square', 0.08, 0.02);
+    this.noise(0.24, 980, 0.2, 'bandpass');
+  }
+
+  playBatCrack(): void {
+    if (!this.canPlay('batcrack', 70)) return;
+    this.tone(620, 210, 0.09, 'triangle', 0.16, 0);
+    this.noise(0.06, 2600, 0.18, 'bandpass');
+  }
+
   playCannonFire(): void {
     if (!this.canPlay('cannon', 250)) return;
     this.tone(860, 90, 0.52, 'sawtooth', 0.2);
@@ -154,6 +186,20 @@ class SoundEngine {
     this.tone(110, 102, 0.75, 'sawtooth', 0.16, 0);
     this.tone(165, 150, 0.75, 'sawtooth', 0.11, 0.04);
     this.noise(0.55, 320, 0.18, 'lowpass');
+  }
+
+  playBossRevive(): void {
+    if (!this.canPlay('bossrevive', 300)) return;
+    this.tone(95, 220, 0.55, 'sawtooth', 0.18, 0);
+    this.tone(142, 330, 0.62, 'triangle', 0.14, 0.12);
+    this.noise(0.45, 580, 0.2, 'bandpass', 0.05);
+  }
+
+  playAxeCleave(): void {
+    if (!this.canPlay('axecleave', 220)) return;
+    this.tone(240, 52, 0.38, 'sawtooth', 0.24, 0);
+    this.tone(120, 36, 0.48, 'sine', 0.28, 0.02);
+    this.noise(0.32, 860, 0.26, 'lowpass');
   }
 
   playBaseHit(): void {

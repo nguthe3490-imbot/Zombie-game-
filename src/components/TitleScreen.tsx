@@ -19,6 +19,20 @@ export function TitleScreen({
   onOpenUpgrades,
   onToggleMute,
 }: TitleScreenProps) {
+  const activeStage = STAGES.find((s) => s.id === selectedStageId) ?? STAGES[0];
+  const activeChapter = activeStage.chapter;
+  const chapterStages = STAGES.filter((s) => s.chapter === activeChapter);
+  const ch1Cleared = STAGES.filter((s) => s.chapter === 1 && save.clearedStages.includes(s.id)).length;
+  const ch2Cleared = STAGES.filter((s) => s.chapter === 2 && save.clearedStages.includes(s.id)).length;
+  const ch3Cleared = STAGES.filter((s) => s.chapter === 3 && save.clearedStages.includes(s.id)).length;
+
+  const switchChapter = (chapter: 1 | 2 | 3) => {
+    const first = STAGES.find((s) => s.chapter === chapter);
+    if (first && first.chapter !== activeChapter) {
+      onSelectStage(first.id);
+    }
+  };
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#2b2117]">
       {/* Illustrated Key Art Backdrop */}
@@ -45,28 +59,28 @@ export function TitleScreen({
       />
 
       {/* Top right minimal utility strip: coins + mute */}
-      <div className="absolute right-5 top-5 z-20 flex items-center gap-3">
-        <div className="flex items-center gap-2 rounded-lg border-2 border-[#181411] bg-[#2a221b]/90 px-3.5 py-2 text-sm font-bold text-[#fde047] comic-shadow tabular-nums">
-          <Star className="h-4 w-4 fill-[#facc15] text-[#facc15]" aria-hidden="true" />
+      <div className="absolute right-3.5 top-3.5 z-20 flex items-center gap-2">
+        <div className="flex items-center gap-1.5 rounded-lg border-2 border-[#181411] bg-[#2a221b]/90 px-2.5 py-1.5 text-xs font-bold text-[#fde047] comic-shadow tabular-nums">
+          <Star className="h-3.5 w-3.5 fill-[#facc15] text-[#facc15]" aria-hidden="true" />
           <span>{save.coins} xu</span>
         </div>
         <button
           type="button"
           onClick={onToggleMute}
           aria-label={save.muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border-2 border-[#181411] bg-[#2a221b]/90 text-[#fdf6e9] transition-transform hover:scale-105 active:translate-y-0.5 comic-shadow"
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-2 border-[#181411] bg-[#2a221b]/90 text-[#fdf6e9] transition-transform hover:scale-105 active:translate-y-0.5 comic-shadow"
         >
-          {save.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+          {save.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
       </div>
 
       {/* Main Left-Aligned Title Lockup & Controls over calm upper-left golden sky */}
-      <div className="relative z-10 flex h-full flex-col justify-between p-6 sm:p-10 lg:p-14">
-        <div className="max-w-xl pt-2 sm:pt-4">
+      <div className="relative z-10 flex h-full flex-col justify-between overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <div className="max-w-xl pt-1">
           {/* Bespoke inline SVG Comic Title Lockup */}
           <svg
             viewBox="0 0 560 150"
-            className="h-auto w-full max-w-[480px] drop-shadow-[0_6px_0_rgba(24,20,17,0.95)]"
+            className="h-auto w-full max-w-[280px] drop-shadow-[0_5px_0_rgba(24,20,17,0.95)] sm:max-w-[340px] lg:max-w-[380px]"
             role="img"
             aria-label="Chiến Tuyến Xác Sống"
           >
@@ -120,13 +134,54 @@ export function TitleScreen({
             </text>
           </svg>
 
-          <p className="mt-3 max-w-md text-sm font-medium leading-relaxed text-[#fdf6e9]/95 comic-text-shadow sm:text-base">
-            Triển khai đội hình phòng thủ, nâng cấp ví năng lượng và khai hỏa pháo xung kích bảo vệ căn cứ khỏi làn sóng thây ma.
+          <p className="mt-1.5 max-w-sm text-xs font-medium leading-snug text-[#fdf6e9]/95 comic-text-shadow sm:text-[13px]">
+            Triển khai đội hình phòng thủ, nâng cấp ví năng lượng và khai hỏa pháo xung kích bảo vệ căn cứ.
           </p>
 
-          {/* Compact Stage Selector */}
-          <div className="mt-6 grid max-w-lg grid-cols-1 gap-2 sm:grid-cols-3">
-            {STAGES.map((stage) => {
+          {/* Segmented Chapter Switcher */}
+          <div className="mt-3 inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border-2 border-[#181411] bg-[#2a221b]/90 p-0.5 comic-shadow">
+            <button
+              type="button"
+              onClick={() => switchChapter(1)}
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 tabular-nums sm:text-xs ${
+                activeChapter === 1
+                  ? 'bg-[#f59e0b] text-[#181411]'
+                  : 'text-[#fdf6e9]/85 hover:bg-[#3a3027]'
+              }`}
+            >
+              Chương 1 · {ch1Cleared}/3
+            </button>
+            <button
+              type="button"
+              onClick={() => switchChapter(2)}
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 tabular-nums sm:text-xs ${
+                activeChapter === 2
+                  ? 'bg-[#a855f7] text-[#fdf6e9]'
+                  : 'text-[#fdf6e9]/85 hover:bg-[#3a3027]'
+              }`}
+            >
+              Chương 2 · {ch2Cleared}/4
+            </button>
+            <button
+              type="button"
+              onClick={() => switchChapter(3)}
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 tabular-nums sm:text-xs ${
+                activeChapter === 3
+                  ? 'bg-[#dc2626] text-[#fef08a]'
+                  : 'text-[#fdf6e9]/85 hover:bg-[#3a3027]'
+              }`}
+            >
+              Chương 3 · {ch3Cleared}/3
+            </button>
+          </div>
+
+          {/* Compact Stage Selector Grid */}
+          <div
+            className={`mt-2 grid max-w-[540px] gap-1.5 ${
+              chapterStages.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+            }`}
+          >
+            {chapterStages.map((stage) => {
               const active = stage.id === selectedStageId;
               const cleared = save.clearedStages.includes(stage.id);
               return (
@@ -134,52 +189,67 @@ export function TitleScreen({
                   key={stage.id}
                   type="button"
                   onClick={() => onSelectStage(stage.id)}
-                  className={`flex cursor-pointer flex-col items-start rounded-xl border-2 px-3.5 py-2.5 text-left transition-transform active:translate-y-0.5 comic-shadow ${
+                  className={`flex cursor-pointer flex-col items-start rounded-lg border-2 px-2.5 py-1.5 text-left transition-transform active:translate-y-0.5 comic-shadow ${
                     active
                       ? 'border-[#181411] bg-[#f59e0b] text-[#181411]'
                       : 'border-[#181411] bg-[#2a221b]/88 text-[#fdf6e9] hover:bg-[#3a3027]'
                   }`}
                 >
-                  <div className="flex w-full items-center justify-between gap-2 text-xs font-bold tabular-nums">
-                    <span>Màn {stage.index}</span>
-                    <span className={active ? 'text-[#181411]/80' : 'text-[#fde047]'}>
+                  <div className="flex w-full items-center justify-between gap-1 text-[10px] font-bold tabular-nums">
+                    <span className="whitespace-nowrap">Màn {stage.index}</span>
+                    <span className={`truncate ${active ? 'text-[#181411]/85' : 'text-[#fde047]'}`}>
                       {cleared ? 'Đã qua' : stage.difficultyLabel}
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate text-sm font-extrabold leading-tight">
+                  <div className="mt-0.5 w-full truncate text-xs font-extrabold leading-tight">
                     {stage.name}
                   </div>
+                  {(stage.reanimateCurse || stage.meatDropHazard || stage.explosiveMeatDeath) && (
+                    <div
+                      className={`mt-0.5 w-full truncate text-[10px] font-semibold leading-tight ${
+                        active ? 'text-[#3b0764]' : 'text-[#d8b4fe]'
+                      }`}
+                    >
+                      {[
+                        stage.reanimateCurse ? 'Biến xác' : null,
+                        stage.meatDropHazard ? 'Thịt độc' : null,
+                        stage.explosiveMeatDeath ? 'Nổ thịt' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
                 </button>
               );
             })}
           </div>
 
           {/* Primary CTAs */}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onStart}
-              className="flex cursor-pointer items-center gap-2.5 rounded-xl border-2 border-[#181411] bg-[#22c55e] px-7 py-3.5 text-lg font-extrabold text-[#181411] transition-transform hover:bg-[#4ade80] active:translate-y-0.5 comic-shadow-lg whitespace-nowrap shrink-0"
+              className="flex cursor-pointer items-center gap-2 rounded-lg border-2 border-[#181411] bg-[#22c55e] px-5 py-2.5 text-sm font-extrabold text-[#181411] transition-transform hover:bg-[#4ade80] active:translate-y-0.5 comic-shadow whitespace-nowrap shrink-0 sm:text-base"
             >
-              <Play className="h-5 w-5 fill-[#181411]" aria-hidden="true" />
+              <Play className="h-4 w-4 fill-[#181411]" aria-hidden="true" />
               <span>Bắt đầu chơi</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenUpgrades}
-              className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#181411] bg-[#fdf6e9] px-5 py-3.5 text-base font-bold text-[#181411] transition-transform hover:bg-[#fef3c7] active:translate-y-0.5 comic-shadow-lg whitespace-nowrap shrink-0"
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#181411] bg-[#fdf6e9] px-4 py-2.5 text-xs font-bold text-[#181411] transition-transform hover:bg-[#fef3c7] active:translate-y-0.5 comic-shadow whitespace-nowrap shrink-0 sm:text-sm"
             >
-              <Wrench className="h-4 w-4" aria-hidden="true" />
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Nâng cấp đội hình</span>
             </button>
           </div>
         </div>
 
         {/* Single flat control-hint line */}
-        <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-[#fdf6e9]/88 comic-text-shadow sm:text-sm">
-          <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-[#fde047]" aria-hidden="true" />
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-[11px] font-semibold text-[#fdf6e9]/88 comic-text-shadow sm:text-xs">
+          <div className="flex items-center gap-1.5">
+            <Shield className="h-3.5 w-3.5 shrink-0 text-[#fde047]" aria-hidden="true" />
             <span>1–6 Triển khai · Q Nâng ví · W Bắn pháo · Space Tạm dừng · Enter Bắt đầu</span>
           </div>
         </div>

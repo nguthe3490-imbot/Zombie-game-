@@ -19,18 +19,20 @@ import { UnitIcon } from './components/UnitIcon';
 import { UpgradeModal } from './components/UpgradeModal';
 import { soundEngine } from './game/audio';
 import {
+  EVOLUTION_LEVEL,
   MAX_PLAYER_UNITS,
   MAX_UPGRADE_LEVEL,
   MAX_WALLET_LEVEL,
   STAGES,
   UNIT_ORDER,
   UNITS,
+  getEvolutionOption,
   getUnitUpgradeCost,
   loadSaveData,
   persistSaveData,
 } from './game/data';
 import { BattleEngine } from './game/engine';
-import type { GameScreen, HudSnapshot, SaveData, StageId, UnitId } from './game/types';
+import type { EvolutionKey, GameScreen, HudSnapshot, SaveData, StageId, UnitId } from './game/types';
 
 interface RunSummary {
   zombiesDefeated: number;
@@ -295,6 +297,19 @@ export default function App() {
     [commitSave]
   );
 
+  const handleSelectEvolution = useCallback(
+    (unitId: UnitId, choice: EvolutionKey) => {
+      soundEngine.unlock();
+      if ((saveRef.current.unitLevels[unitId] ?? 1) < EVOLUTION_LEVEL) return;
+      soundEngine.playUpgrade();
+      commitSave((prev) => ({
+        ...prev,
+        evolutionChoices: { ...prev.evolutionChoices, [unitId]: choice },
+      }));
+    },
+    [commitSave]
+  );
+
   const handleUpgradeBase = useCallback(() => {
     soundEngine.unlock();
     const lv = saveRef.current.baseLevel;
@@ -347,37 +362,61 @@ export default function App() {
           <canvas ref={canvasRef} className="block h-full w-full" />
 
           {/* Ultra-Slim Top HUD Cluster (Low Occlusion, no backdrop-filter over canvas) */}
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-1.5 px-2 py-1.5 sm:px-3.5 sm:py-2">
             {/* Left: Stage info unboxed text */}
-            <div className="pointer-events-auto flex items-center gap-3 rounded-xl border-2 border-[#181411] bg-[#2a221b]/92 px-3.5 py-1.5 text-xs font-bold text-[#fdf6e9] comic-shadow sm:text-sm">
-              <span className="text-[#fde047] whitespace-nowrap">Màn {selectedStage.index}: {selectedStage.name}</span>
+            <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-lg border-2 border-[#181411] bg-[#2a221b]/92 px-2.5 py-1 text-[11px] font-bold text-[#fdf6e9] comic-shadow sm:text-xs">
+              <span className="truncate text-[#fde047] max-w-[140px] sm:max-w-none whitespace-nowrap">
+                Ch.{selectedStage.chapter} · Màn {selectedStage.index}: {selectedStage.name}
+              </span>
               <span aria-hidden="true" className="text-[#fdf6e9]/35">·</span>
               <span className="font-mono tabular-nums whitespace-nowrap">{formatTime(hud.elapsedSeconds)}</span>
               <span aria-hidden="true" className="hidden text-[#fdf6e9]/35 sm:inline">·</span>
               <span className="hidden font-mono tabular-nums text-[#bef264] whitespace-nowrap sm:inline">
                 Hạ {hud.zombiesDefeated}
               </span>
+              {(selectedStage.reanimateCurse || selectedStage.meatDropHazard || selectedStage.explosiveMeatDeath) && (
+                <>
+                  <span aria-hidden="true" className="hidden text-[#fdf6e9]/35 lg:inline">·</span>
+                  <span className="hidden text-[#d8b4fe] whitespace-nowrap lg:inline">
+                    {[
+                      selectedStage.reanimateCurse ? <span key="r">Biến xác</span> : null,
+                      selectedStage.meatDropHazard ? (
+                        <span key="m" className="text-[#a3e635]">
+                          Thịt độc
+                        </span>
+                      ) : null,
+                      selectedStage.explosiveMeatDeath ? (
+                        <span key="e" className="text-[#fb923c]">
+                          Nổ thịt
+                        </span>
+                      ) : null,
+                    ]
+                      .filter(Boolean)
+                      .flatMap((item, idx) => (idx === 0 ? [item] : [' · ', item]))}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Right: Wallet readout + Speed + Mute + Pause */}
-            <div className="pointer-events-auto flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-xl border-2 border-[#181411] bg-[#2a221b]/92 px-3.5 py-1.5 text-sm font-extrabold text-[#fde047] comic-shadow tabular-nums whitespace-nowrap">
-                <Zap className="h-4 w-4 fill-[#facc15] text-[#facc15]" aria-hidden="true" />
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+              <div className="flex items-center gap-1 rounded-lg border-2 border-[#181411] bg-[#2a221b]/92 px-2.5 py-1 text-xs font-extrabold text-[#fde047] comic-shadow tabular-nums whitespace-nowrap sm:text-sm">
+                <Zap className="h-3.5 w-3.5 fill-[#facc15] text-[#facc15]" aria-hidden="true" />
                 <span className="font-mono">{hud.wallet}</span>
-                <span className="font-mono text-xs text-[#fdf6e9]/60">/{hud.maxWallet}</span>
+                <span className="font-mono text-[10px] text-[#fdf6e9]/60 sm:text-xs">/{hud.maxWallet}</span>
               </div>
 
               <button
                 type="button"
                 onClick={() => engineRef.current?.toggleSpeed()}
                 aria-label="Đổi tốc độ trận đấu"
-                className={`flex h-9 cursor-pointer items-center gap-1 rounded-xl border-2 border-[#181411] px-2.5 text-xs font-extrabold comic-shadow whitespace-nowrap shrink-0 ${
+                className={`flex h-8 cursor-pointer items-center gap-1 rounded-lg border-2 border-[#181411] px-2 text-[11px] font-extrabold comic-shadow whitespace-nowrap shrink-0 ${
                   hud.speedMultiplier === 2
                     ? 'bg-[#f59e0b] text-[#181411]'
                     : 'bg-[#2a221b]/92 text-[#fdf6e9] hover:bg-[#3d3228]'
                 }`}
               >
-                <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                <FastForward className="h-3 w-3" aria-hidden="true" />
                 <span className="font-mono tabular-nums">{hud.speedMultiplier}×</span>
               </button>
 
@@ -385,27 +424,27 @@ export default function App() {
                 type="button"
                 onClick={handleToggleMute}
                 aria-label={save.muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-[#181411] bg-[#2a221b]/92 text-[#fdf6e9] hover:bg-[#3d3228] comic-shadow shrink-0"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-2 border-[#181411] bg-[#2a221b]/92 text-[#fdf6e9] hover:bg-[#3d3228] comic-shadow shrink-0"
               >
-                {save.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                {save.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => setScreen(screen === 'PAUSED' ? 'PLAYING' : 'PAUSED')}
                 aria-label="Tạm dừng"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-[#181411] bg-[#2a221b]/92 text-[#fdf6e9] hover:bg-[#3d3228] comic-shadow shrink-0"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-2 border-[#181411] bg-[#2a221b]/92 text-[#fdf6e9] hover:bg-[#3d3228] comic-shadow shrink-0"
               >
-                <Pause className="h-4 w-4" />
+                <Pause className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
           {/* Boss Wave Warning Banner */}
           {hud.bossWarning && (
-            <div className="pointer-events-none fixed inset-x-0 top-16 z-30 flex justify-center px-4">
+            <div className="pointer-events-none fixed inset-x-0 top-12 z-30 flex justify-center px-3">
               <div
-                className="animate-banner-sweep rounded-xl border-3 border-[#181411] bg-[#dc2626] px-6 py-2 text-center text-xl font-extrabold tracking-wide text-[#fef08a] comic-shadow-lg sm:text-2xl"
+                className="animate-banner-sweep rounded-lg border-2 border-[#181411] bg-[#dc2626] px-4 py-1 text-center text-base font-extrabold tracking-wide text-[#fef08a] comic-shadow-lg sm:text-xl"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 {hud.bossWarning}
@@ -413,32 +452,32 @@ export default function App() {
             </div>
           )}
 
-          {/* Authentic Battle Cats Bottom Deploy Deck (Compact, high readability, solid tactile surface) */}
-          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-center px-2 pb-2 sm:px-4 sm:pb-3">
-            <div className="pointer-events-auto flex w-full max-w-[1060px] items-stretch gap-1.5 rounded-2xl border-3 border-[#181411] bg-[#2a221b]/95 p-1.5 comic-shadow-lg sm:gap-2 sm:p-2">
+          {/* Compact Battle Cats Bottom Deploy Deck */}
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-center px-1.5 pb-1.5 sm:px-3 sm:pb-2">
+            <div className="pointer-events-auto flex w-full max-w-[820px] items-stretch gap-1 rounded-xl border-2 border-[#181411] bg-[#2a221b]/95 p-1 comic-shadow-lg sm:gap-1.5 sm:p-1.5">
               {/* LEFT: Upgrade Wallet Button (Q) */}
               <button
                 type="button"
                 onClick={() => engineRef.current?.upgradeWallet()}
                 disabled={!walletCanUpgrade}
-                className={`relative flex w-[76px] shrink-0 cursor-pointer flex-col items-center justify-between rounded-xl border-2 border-[#181411] px-1.5 py-1.5 text-center transition-transform active:translate-y-0.5 sm:w-[96px] ${
+                className={`relative flex w-[60px] shrink-0 cursor-pointer flex-col items-center justify-between rounded-lg border-2 border-[#181411] px-1 py-1 text-center transition-transform active:translate-y-0.5 sm:w-[74px] ${
                   walletCanUpgrade
                     ? 'bg-[#f59e0b] text-[#181411] hover:bg-[#fbbf24]'
                     : 'cursor-not-allowed bg-[#40372f] text-[#b8afa5]'
                 }`}
               >
-                <span className="absolute left-1 top-1 font-mono text-[10px] font-bold opacity-75">Q</span>
-                <Wallet className="mt-0.5 h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-                <span className="text-[10px] font-extrabold leading-tight sm:text-xs whitespace-nowrap">
+                <span className="absolute left-1 top-0.5 font-mono text-[8px] font-bold opacity-75">Q</span>
+                <Wallet className="mt-1 h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                <span className="text-[9px] font-extrabold leading-tight sm:text-[10px] whitespace-nowrap">
                   Ví Lv.{hud.walletLevel}
                 </span>
-                <span className="font-mono text-[10px] font-bold tabular-nums sm:text-xs">
+                <span className="font-mono text-[9px] font-bold tabular-nums sm:text-[10px]">
                   {hud.walletLevel >= hud.maxWalletLevel ? 'MAX' : `${hud.walletUpgradeCost}`}
                 </span>
               </button>
 
               {/* CENTER: 6 Defender Deploy Cards (1–6) */}
-              <div className="grid flex-1 grid-cols-6 gap-1 sm:gap-1.5">
+              <div className="grid flex-1 grid-cols-6 gap-1 sm:gap-1">
                 {UNIT_ORDER.map((id) => {
                   const def = UNITS[id];
                   const cdLeft = hud.unitCooldowns[id];
@@ -448,6 +487,8 @@ export default function App() {
                   const armyFull = hud.playerUnitCount >= hud.maxPlayerUnits;
                   const ready = canAfford && cdLeft <= 0 && !armyFull;
                   const level = save.unitLevels[id] ?? 1;
+                  const evo = level >= EVOLUTION_LEVEL ? save.evolutionChoices[id] : undefined;
+                  const evoOpt = getEvolutionOption(id, evo);
 
                   return (
                     <button
@@ -455,7 +496,7 @@ export default function App() {
                       type="button"
                       onClick={() => engineRef.current?.deployUnit(id)}
                       disabled={!ready}
-                      className={`relative flex flex-col items-center justify-between overflow-hidden rounded-xl border-2 border-[#181411] px-1 py-1 transition-transform active:translate-y-0.5 sm:px-1.5 sm:py-1.5 ${
+                      className={`relative flex flex-col items-center justify-between overflow-hidden rounded-lg border-2 border-[#181411] px-0.5 py-0.5 transition-transform active:translate-y-0.5 sm:px-1 sm:py-1 ${
                         ready
                           ? 'cursor-pointer bg-[#fdf6e9] text-[#181411] hover:bg-[#fef3c7]'
                           : 'cursor-not-allowed bg-[#574e46] text-[#d6cfc7]'
@@ -470,7 +511,7 @@ export default function App() {
                       )}
 
                       {/* Hotkey & Level */}
-                      <div className="relative z-10 flex w-full items-center justify-between px-0.5 font-mono text-[9px] font-bold opacity-80 sm:text-[10px]">
+                      <div className="relative z-10 flex w-full items-center justify-between px-0.5 font-mono text-[8px] font-bold leading-none opacity-80 sm:text-[9px]">
                         <span>{def.hotkey}</span>
                         <span className="hidden sm:inline">Lv.{level}</span>
                       </div>
@@ -478,16 +519,17 @@ export default function App() {
                       {/* Portrait */}
                       <UnitIcon
                         unitId={id}
-                        className={`relative z-10 h-8 w-8 sm:h-11 sm:w-11 ${ready ? '' : 'opacity-65 grayscale-[35%]'}`}
+                        evolution={evo}
+                        className={`relative z-10 h-7 w-7 sm:h-9 sm:w-9 ${ready ? '' : 'opacity-65 grayscale-[35%]'}`}
                       />
 
                       {/* Name & Cost */}
                       <div className="relative z-10 flex w-full flex-col items-center leading-none">
-                        <span className="max-w-full truncate text-[9px] font-extrabold sm:text-[11px]">
-                          {def.name}
+                        <span className="max-w-full truncate text-[8px] font-extrabold sm:text-[10px]">
+                          {evoOpt ? evoOpt.name : def.name}
                         </span>
                         <span
-                          className={`mt-0.5 font-mono text-[10px] font-bold tabular-nums sm:text-xs ${
+                          className={`mt-0.5 font-mono text-[9px] font-bold tabular-nums sm:text-[10px] ${
                             ready ? 'text-[#b45309]' : 'text-[#e5ded6]'
                           }`}
                         >
@@ -504,7 +546,7 @@ export default function App() {
                 type="button"
                 onClick={() => engineRef.current?.fireCannon()}
                 disabled={!cannonReady}
-                className={`relative flex w-[76px] shrink-0 flex-col items-center justify-between overflow-hidden rounded-xl border-2 border-[#181411] px-1.5 py-1.5 text-center transition-transform active:translate-y-0.5 sm:w-[96px] ${
+                className={`relative flex w-[60px] shrink-0 flex-col items-center justify-between overflow-hidden rounded-lg border-2 border-[#181411] px-1 py-1 text-center transition-transform active:translate-y-0.5 sm:w-[74px] ${
                   cannonReady
                     ? 'cursor-pointer bg-[#0ea5e9] text-[#181411] hover:bg-[#38bdf8]'
                     : 'cursor-not-allowed bg-[#334155] text-[#cbd5e1]'
@@ -517,12 +559,12 @@ export default function App() {
                     style={{ height: `${Math.round(hud.cannonCharge * 100)}%` }}
                   />
                 )}
-                <span className="relative z-10 self-start font-mono text-[10px] font-bold opacity-80">W</span>
-                <Crosshair className="relative z-10 -mt-1 h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-                <span className="relative z-10 text-[10px] font-extrabold leading-tight sm:text-xs whitespace-nowrap">
+                <span className="relative z-10 self-start font-mono text-[8px] font-bold leading-none opacity-80">W</span>
+                <Crosshair className="relative z-10 h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                <span className="relative z-10 text-[9px] font-extrabold leading-tight sm:text-[10px] whitespace-nowrap">
                   Pháo Xung
                 </span>
-                <span className="relative z-10 font-mono text-[10px] font-bold tabular-nums sm:text-xs">
+                <span className="relative z-10 font-mono text-[9px] font-bold tabular-nums sm:text-[10px]">
                   {cannonReady ? 'BẮN!' : `${Math.round(hud.cannonCharge * 100)}%`}
                 </span>
               </button>
@@ -531,23 +573,23 @@ export default function App() {
 
           {/* Pause Modal */}
           {screen === 'PAUSED' && !showUpgrades && (
-            <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#120e0b]/70 p-4">
-              <div className="animate-modal-pop w-full max-w-sm rounded-2xl border-3 border-[#181411] bg-[#2a221b] p-6 text-center text-[#fdf6e9] comic-shadow-lg">
+            <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#120e0b]/70 p-3">
+              <div className="animate-modal-pop w-full max-w-xs rounded-xl border-2 border-[#181411] bg-[#2a221b] p-4 text-center text-[#fdf6e9] comic-shadow-lg sm:p-5">
                 <h2
-                  className="text-3xl font-extrabold text-[#fde047]"
+                  className="text-2xl font-extrabold text-[#fde047]"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   Đang Tạm Dừng
                 </h2>
-                <p className="mt-1 text-sm text-[#fdf6e9]/75 tabular-nums">
+                <p className="mt-0.5 text-xs text-[#fdf6e9]/75 tabular-nums">
                   Màn {selectedStage.index}: {selectedStage.name} · {formatTime(hud.elapsedSeconds)}
                 </p>
 
-                <div className="mt-5 flex flex-col gap-2.5">
+                <div className="mt-4 flex flex-col gap-2">
                   <button
                     type="button"
                     onClick={() => setScreen('PLAYING')}
-                    className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#181411] bg-[#22c55e] py-3 text-base font-extrabold text-[#181411] hover:bg-[#4ade80] comic-shadow"
+                    className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#181411] bg-[#22c55e] py-2 text-sm font-extrabold text-[#181411] hover:bg-[#4ade80] comic-shadow"
                   >
                     <Play className="h-4 w-4 fill-[#181411]" aria-hidden="true" />
                     <span>Tiếp tục</span>
@@ -555,17 +597,17 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleRestartStage}
-                    className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#181411] bg-[#fdf6e9] py-2.5 text-sm font-bold text-[#181411] hover:bg-[#fef3c7] comic-shadow"
+                    className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#181411] bg-[#fdf6e9] py-2 text-xs font-bold text-[#181411] hover:bg-[#fef3c7] comic-shadow sm:text-sm"
                   >
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Chơi lại màn này</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleReturnTitle}
-                    className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#181411] bg-[#40372f] py-2.5 text-sm font-bold text-[#fdf6e9] hover:bg-[#52463b] comic-shadow"
+                    className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#181411] bg-[#40372f] py-2 text-xs font-bold text-[#fdf6e9] hover:bg-[#52463b] comic-shadow sm:text-sm"
                   >
-                    <Home className="h-4 w-4" aria-hidden="true" />
+                    <Home className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Về trang chủ</span>
                   </button>
                 </div>
@@ -575,71 +617,71 @@ export default function App() {
 
           {/* Victory / Defeat Modal */}
           {(screen === 'VICTORY' || screen === 'DEFEAT') && !showUpgrades && (
-            <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#120e0b]/75 p-4">
-              <div className="animate-modal-pop w-full max-w-md rounded-2xl border-3 border-[#181411] bg-[#2a221b] p-6 text-center text-[#fdf6e9] comic-shadow-lg">
+            <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#120e0b]/75 p-3">
+              <div className="animate-modal-pop w-full max-w-sm rounded-xl border-2 border-[#181411] bg-[#2a221b] p-4 text-center text-[#fdf6e9] comic-shadow-lg sm:p-5">
                 <h2
-                  className={`text-4xl font-extrabold ${
+                  className={`text-3xl font-extrabold ${
                     screen === 'VICTORY' ? 'text-[#4ade80]' : 'text-[#f87171]'
                   }`}
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {screen === 'VICTORY' ? 'CHIẾN THẮNG!' : 'CĂN CỨ THẤT THỦ'}
                 </h2>
-                <p className="mt-1 text-sm text-[#fdf6e9]/80">
+                <p className="mt-0.5 text-xs text-[#fdf6e9]/80">
                   Màn {selectedStage.index}: {selectedStage.name}
                 </p>
 
                 {summary && (
-                  <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl border-2 border-[#181411] bg-[#1f1914] p-3.5 text-center tabular-nums">
+                  <div className="mt-3.5 grid grid-cols-3 gap-1.5 rounded-lg border-2 border-[#181411] bg-[#1f1914] p-2.5 text-center tabular-nums">
                     <div>
-                      <div className="text-[11px] font-semibold text-[#fdf6e9]/65">Thây ma hạ</div>
-                      <div className="mt-0.5 font-mono text-lg font-extrabold text-[#bef264]">
+                      <div className="text-[10px] font-semibold text-[#fdf6e9]/65">Thây ma hạ</div>
+                      <div className="mt-0.5 font-mono text-base font-extrabold text-[#bef264]">
                         {summary.zombiesDefeated}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] font-semibold text-[#fdf6e9]/65">Thời gian</div>
-                      <div className="mt-0.5 font-mono text-lg font-extrabold text-[#fdf6e9]">
+                      <div className="text-[10px] font-semibold text-[#fdf6e9]/65">Thời gian</div>
+                      <div className="mt-0.5 font-mono text-base font-extrabold text-[#fdf6e9]">
                         {formatTime(summary.elapsedSeconds)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] font-semibold text-[#fdf6e9]/65">Xu thưởng</div>
-                      <div className="mt-0.5 flex items-center justify-center gap-1 font-mono text-lg font-extrabold text-[#fde047]">
-                        <Star className="h-4 w-4 fill-[#facc15] text-[#facc15]" aria-hidden="true" />
+                      <div className="text-[10px] font-semibold text-[#fdf6e9]/65">Xu thưởng</div>
+                      <div className="mt-0.5 flex items-center justify-center gap-1 font-mono text-base font-extrabold text-[#fde047]">
+                        <Star className="h-3.5 w-3.5 fill-[#facc15] text-[#facc15]" aria-hidden="true" />
                         <span>+{summary.coinsEarned}</span>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div className="mt-5 flex flex-col gap-2.5">
+                <div className="mt-3.5 flex flex-col gap-2">
                   {screen === 'VICTORY' && nextStage && (
                     <button
                       type="button"
                       onClick={handleNextStage}
-                      className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#181411] bg-[#22c55e] py-3 text-base font-extrabold text-[#181411] hover:bg-[#4ade80] comic-shadow"
+                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-[#181411] bg-[#22c55e] py-2 text-sm font-extrabold text-[#181411] hover:bg-[#4ade80] comic-shadow"
                     >
                       <span>Màn tiếp theo</span>
-                      <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setShowUpgrades(true)}
-                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#181411] bg-[#f59e0b] py-2.5 text-sm font-extrabold text-[#181411] hover:bg-[#fbbf24] comic-shadow"
+                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-[#181411] bg-[#f59e0b] py-2 text-xs font-extrabold text-[#181411] hover:bg-[#fbbf24] comic-shadow sm:text-sm"
                     >
-                      <Wrench className="h-4 w-4" aria-hidden="true" />
+                      <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Nâng cấp</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleRestartStage}
-                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#181411] bg-[#fdf6e9] py-2.5 text-sm font-bold text-[#181411] hover:bg-[#fef3c7] comic-shadow"
+                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-[#181411] bg-[#fdf6e9] py-2 text-xs font-bold text-[#181411] hover:bg-[#fef3c7] comic-shadow sm:text-sm"
                     >
-                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Chơi lại</span>
                     </button>
                   </div>
@@ -647,9 +689,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleReturnTitle}
-                    className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#181411] bg-[#40372f] py-2 text-sm font-bold text-[#fdf6e9] hover:bg-[#52463b] comic-shadow"
+                    className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-[#181411] bg-[#40372f] py-1.5 text-xs font-bold text-[#fdf6e9] hover:bg-[#52463b] comic-shadow sm:text-sm"
                   >
-                    <Home className="h-4 w-4" aria-hidden="true" />
+                    <Home className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Về trang chủ</span>
                   </button>
                 </div>
@@ -665,6 +707,7 @@ export default function App() {
           save={save}
           onClose={() => setShowUpgrades(false)}
           onUpgradeUnit={handleUpgradeUnit}
+          onSelectEvolution={handleSelectEvolution}
           onUpgradeBase={handleUpgradeBase}
           onUpgradeWalletBoost={handleUpgradeWalletBoost}
         />

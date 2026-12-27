@@ -2,9 +2,28 @@ export type GameScreen = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'DEFE
 
 export type UnitId = 'militia' | 'shield' | 'sniper' | 'flamer' | 'grenadier' | 'mecha';
 
-export type ZombieId = 'walker' | 'sprinter' | 'conehead' | 'spitter' | 'brute' | 'boss';
+export type EvolutionKey = 'a' | 'b';
 
-export type StageId = 'suburbs' | 'overpass' | 'cemetery';
+export interface UnitEvolutionOption {
+  key: EvolutionKey;
+  name: string;
+  shortDesc: string;
+  accent: string;
+}
+
+export type ZombieId = 'walker' | 'sprinter' | 'conehead' | 'spitter' | 'brute' | 'boss' | 'knight_boss' | 'axe_boss';
+
+export type StageId =
+  | 'suburbs'
+  | 'overpass'
+  | 'cemetery'
+  | 'dockyard'
+  | 'factory'
+  | 'station'
+  | 'citadel'
+  | 'quarantine'
+  | 'reactor'
+  | 'abyss';
 
 export interface UnitDefinition {
   id: UnitId;
@@ -21,7 +40,7 @@ export interface UnitDefinition {
   knockbacks: number;
   aoe: boolean;
   ranged: boolean;
-  projectileType?: 'bullet' | 'flame' | 'grenade';
+  projectileType?: 'bullet' | 'flame' | 'grenade' | 'baseball' | 'fireball' | 'firework' | 'beam' | 'shell';
   knockbackPower: number; // px push on target
   width: number;
   height: number;
@@ -68,6 +87,7 @@ export interface WaveEntry {
 
 export interface StageDefinition {
   id: StageId;
+  chapter: 1 | 2 | 3;
   index: number;
   name: string;
   subtitle: string;
@@ -80,6 +100,9 @@ export interface StageDefinition {
   rewardCoins: number;
   startingWallet: number;
   difficultyLabel: string;
+  reanimateCurse?: boolean;
+  meatDropHazard?: boolean;
+  explosiveMeatDeath?: boolean;
   waves: WaveEntry[];
 }
 
@@ -117,12 +140,39 @@ export interface Entity {
   attackExecuted: boolean;
   scaleX: number;
   scaleY: number;
+  buffStacks: number;
+  buffScale: number;
+  poisonTimer: number;
+  poisonTick: number;
+  burnTimer: number;
+  burnTick: number;
+  moraleTimer: number;
+  heat: number;
+  overheatTimer: number;
+  revivesRemaining: number;
+  resistTimer: number;
+  axeCleaveTimer: number;
+  specialCooldown: number;
+  chargeWindup: number;
+  evolution?: EvolutionKey;
+}
+
+export interface MeatDrop {
+  uid: number;
+  x: number;
+  yOffset: number;
+  vx?: number;
+  vy: number;
+  laneOffset: number;
+  life: number;
+  maxLife: number;
+  rotation: number;
 }
 
 export interface Projectile {
   uid: number;
   side: 'player' | 'enemy';
-  kind: 'bullet' | 'flame' | 'grenade' | 'acid';
+  kind: 'bullet' | 'flame' | 'grenade' | 'acid' | 'baseball' | 'fireball' | 'firework' | 'beam' | 'shell';
   x: number;
   y: number;
   vx: number;
@@ -134,6 +184,8 @@ export interface Projectile {
   life: number;
   maxLife: number;
   targetX?: number;
+  pierceRemaining?: number;
+  hitIds?: number[];
 }
 
 export interface Particle {
@@ -190,6 +242,7 @@ export interface SaveData {
   coins: number;
   clearedStages: StageId[];
   unitLevels: Record<UnitId, number>;
+  evolutionChoices: Partial<Record<UnitId, EvolutionKey>>;
   baseLevel: number;
   walletBoostLevel: number;
   muted: boolean;
