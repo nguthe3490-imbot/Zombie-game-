@@ -511,19 +511,34 @@ export function drawEntity(ctx: CanvasRenderingContext2D, e: Entity, time: numbe
       }
     }
 
-    // Remaining revive soul orbs above Chúa Tể Chiến Rìu HP bar
-    if (e.defId === 'axe_boss' && e.revivesRemaining > 0) {
-      const startX = e.x - ((e.revivesRemaining - 1) * 18) / 2;
-      for (let i = 0; i < e.revivesRemaining; i++) {
-        const ox = startX + i * 18;
-        const oy = by - 11;
-        ctx.fillStyle = e.revivesRemaining === 2 && i === 0 ? '#a855f7' : '#f43f5e';
+    // Remaining revive soul orbs & berserker +% damage badge above Chúa Tể Chiến Rìu HP bar
+    if (e.defId === 'axe_boss') {
+      if (e.revivesRemaining > 0) {
+        const startX = e.x - ((e.revivesRemaining - 1) * 18) / 2;
+        for (let i = 0; i < e.revivesRemaining; i++) {
+          const ox = startX + i * 18;
+          const oy = by - 11;
+          ctx.fillStyle = e.revivesRemaining === 2 && i === 0 ? '#a855f7' : '#f43f5e';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 5.5 + Math.sin(time * 10 + i) * 0.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      const missingPct = Math.round(Math.max(0, Math.min(1, 1 - e.hp / Math.max(1, e.maxHp))) * 100);
+      if (missingPct >= 1) {
+        ctx.save();
+        ctx.font = '800 11px "Barlow Condensed", "Be Vietnam Pro", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.lineWidth = 3;
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ox, oy, 5.5 + Math.sin(time * 10 + i) * 0.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        const txt = `+${missingPct}% ST`;
+        ctx.strokeText(txt, bx + barW + 6, by + barH + 1);
+        ctx.fillStyle = missingPct >= 50 ? '#fb7185' : '#fde047';
+        ctx.fillText(txt, bx + barW + 6, by + barH + 1);
+        ctx.restore();
       }
     }
   }
@@ -1564,6 +1579,20 @@ function drawZombieSprite(ctx: CanvasRenderingContext2D, e: Entity, time: number
       const step = walking && !cleaving ? Math.sin(e.walkPhase) * 9 : 0;
       const reviveGlow = e.revivesRemaining === 0 ? '#f43f5e' : e.revivesRemaining === 1 ? '#c084fc' : '#fb7185';
 
+      // Awakened enraged aura after 2nd revive (boosted speed & attack range)
+      if (e.revivesRemaining === 0 && !cleaving) {
+        const aPulse = 0.88 + Math.sin(time * 12) * 0.12;
+        ctx.save();
+        ctx.strokeStyle = `rgba(244, 63, 94, ${0.72 * aPulse})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(28, -4, 96 * aPulse, 18 * aPulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(225, 29, 72, ${0.14 * aPulse})`;
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Massive crimson danger sweep telegraph before 50% HP cleave!
       if (cleaving) {
         const pulse = 0.78 + Math.sin(time * 28) * 0.22;
@@ -1598,7 +1627,7 @@ function drawZombieSprite(ctx: CanvasRenderingContext2D, e: Entity, time: number
       drawInkShape(ctx, '#4c1d95', 3.4);
 
       // Chained ZOMBIE NEST strapped onto the boss's back-left shoulder!
-      const nestDropInterval = e.revivesRemaining === 0 ? 3.2 : e.revivesRemaining === 1 ? 3.8 : 4.5;
+      const nestDropInterval = e.revivesRemaining === 1 ? 1.55 : e.revivesRemaining === 0 ? 2.4 : 4.5;
       const justDropped = e.specialCooldown > nestDropInterval - 0.35;
       const nestPulse = justDropped ? 1.14 : 1 + Math.sin(time * 6 + e.uid) * 0.04;
       ctx.save();

@@ -125,6 +125,7 @@ export class BattleEngine {
   private viewW = 1280;
   private viewH = 720;
   private dpr = 1;
+  private baseImmuneFloatAt = -1;
 
   constructor(canvas: HTMLCanvasElement, stage: StageDefinition, save: SaveData, callbacks: EngineCallbacks) {
     this.canvas = canvas;
@@ -169,6 +170,7 @@ export class BattleEngine {
     this.bossWarningText = null;
     this.bossWarningTimer = 0;
     this.whiteFlash = 0;
+    this.baseImmuneFloatAt = -1;
 
     this.cooldowns = {
       militia: 0,
@@ -656,6 +658,25 @@ export class BattleEngine {
         this.addFloat(e.x, GROUND_Y - e.height * e.buffScale - 10, `+${e.bounty}`, '#fde047', e.isBoss ? 1.4 : 0.95);
         this.spawnSparkBurst(e.x, GROUND_Y - e.height * e.buffScale * 0.5, e.isBoss ? 16 : 8, e.accent);
         soundEngine.playZombieDie();
+        if (e.defId === 'axe_boss') {
+          this.bossWarningText = 'Ổ xác đã mất khiên bất tử!';
+          this.bossWarningTimer = 3.0;
+          this.addFloat(ENEMY_BASE_X, GROUND_Y - 295, 'Phá khiên!', '#fde047', 1.32);
+          this.spawnSparkBurst(ENEMY_BASE_X, GROUND_Y - 120, 22, '#c084fc');
+          this.particles.push({
+            x: ENEMY_BASE_X,
+            y: GROUND_Y - 110,
+            vx: 0,
+            vy: 0,
+            gravity: 0,
+            size: 56,
+            color: '#c084fc',
+            alpha: 0.96,
+            life: 0.55,
+            maxLife: 0.55,
+            shape: 'ring',
+          });
+        }
         if (this.stage.explosiveMeatDeath) {
           meatExplosions.push({
             x: e.x,
@@ -1276,11 +1297,15 @@ export class BattleEngine {
         continue;
       }
 
-      // Chúa Tể Chiến Rìu carries a zombie nest on its shoulder — zombies tumble out periodically!
+      // Chúa Tể Chiến Rìu carries a zombie nest on its shoulder & cools down its counter-slash
       if (e.defId === 'axe_boss' && e.hp > 0) {
+        if (e.chargeWindup > 0) {
+          e.chargeWindup = Math.max(0, e.chargeWindup - dt);
+        }
         e.specialCooldown -= dt;
         if (e.specialCooldown <= 0) {
-          const dropInterval = e.revivesRemaining === 0 ? 3.2 : e.revivesRemaining === 1 ? 3.8 : 4.5;
+          // Revive 1 empowers & summons zombies CONTINUOUSLY at high speed!
+          const dropInterval = e.revivesRemaining === 1 ? 1.55 : e.revivesRemaining === 0 ? 2.4 : 4.5;
           e.specialCooldown = dropInterval;
           this.dropZombieFromBossNest(e);
         }
@@ -1453,16 +1478,16 @@ export class BattleEngine {
     this.spawnSparkBurst(boss.x, GROUND_Y + boss.laneOffset - 68, 22, reviveNumber === 1 ? '#c084fc' : '#f43f5e');
 
     if (reviveNumber === 1) {
-      // 1st Revive: empower damage & toughness (max HP + 35% DR) of ALL living zombies!
-      this.bossWarningText = 'Chúa Tể Chiến Rìu hồi sinh (1/2) — Cường hóa zombie!';
-      this.bossWarningTimer = 3.2;
+      // 1st Revive: empower damage & toughness of ALL living zombies AND summon continuously!
+      this.bossWarningText = 'Chúa Tể Chiến Rìu hồi sinh (1/2) — Cường hóa & gọi xác liên tục!';
+      this.bossWarningTimer = 3.4;
       this.addFloat(boss.x, GROUND_Y + boss.laneOffset - boss.height - 26, 'Hồi sinh 1/2!', '#c084fc', 1.32);
 
       for (let i = 0; i < this.entities.length; i++) {
         const z = this.entities[i];
         if (z.side !== 'enemy' || z.hp <= 0) continue;
         z.damage = Math.round(z.damage * 1.3);
-        z.resistTimer = 18;
+        z.resistTimer = 22;
         if (z.uid !== boss.uid) {
           z.maxHp = Math.round(z.maxHp * 1.2);
           z.hp = Math.min(z.maxHp, z.hp + Math.round(z.maxHp * 0.25));
@@ -1470,26 +1495,35 @@ export class BattleEngine {
           this.spawnSparkBurst(z.x, GROUND_Y + z.laneOffset - z.height * 0.5, 5, '#c084fc');
         }
       }
-      this.addFloat(boss.x, GROUND_Y + boss.laneOffset - boss.height - 56, 'Cường hóa bầy!', '#f0abfc', 1.08);
+      // Kick off continuous summoning immediately with 2 zombies tumbling from the shoulder nest!
+      boss.specialCooldown = 1.35;
+      this.dropZombieFromBossNest(boss);
+      this.dropZombieFromBossNest(boss);
+      this.addFloat(boss.x, GROUND_Y + boss.laneOffset - boss.height - 56, 'Cường hóa & gọi xác!', '#f0abfc', 1.08);
     } else {
-      // 2nd Revive: telegraph giant battle axe cleave dealing 50% MAX HP damage!
-      this.bossWarningText = 'Chúa Tể Chiến Rìu hồi sinh (2/2) — Trảm kích 50% máu!';
-      this.bossWarningTimer = 3.2;
+      // 2nd Revive: boost attack range, movement speed & unleash 50% MAX HP battle axe cleave!
+      boss.range = 255;
+      boss.speed = 52;
+      boss.attackRate = Math.max(1.6, boss.attackRate * 0.8);
+      this.bossWarningText = 'Chúa Tể Chiến Rìu hồi sinh (2/2) — Tăng tốc, tầm xa & trảm 50% máu!';
+      this.bossWarningTimer = 3.4;
       this.addFloat(boss.x, GROUND_Y + boss.laneOffset - boss.height - 26, 'Hồi sinh 2/2!', '#fb7185', 1.34);
-      boss.axeCleaveTimer = 0.78;
+      this.addFloat(boss.x, GROUND_Y + boss.laneOffset - boss.height - 56, 'Tăng tốc & tầm đánh!', '#fde047', 1.06);
+      boss.axeCleaveTimer = 0.72;
+      boss.chargeWindup = 1.8;
       boss.state = 'windup';
-      boss.stateTimer = 0.78;
+      boss.stateTimer = 0.72;
       this.spawnDust(boss.x + 36, GROUND_Y + boss.laneOffset, 12, '#f43f5e');
     }
   }
 
-  private executeAxeHalfHpCleave(boss: Entity): void {
+  private executeAxeHalfHpCleave(boss: Entity, isCounter = false): void {
     soundEngine.playAxeCleave();
-    this.shakeIntensity = 22;
-    this.hitstop = 0.065;
-    this.whiteFlash = 0.28;
+    this.shakeIntensity = Math.max(this.shakeIntensity, isCounter ? 15 : 22);
+    this.hitstop = Math.max(this.hitstop, isCounter ? 0.04 : 0.065);
+    if (!isCounter) this.whiteFlash = 0.28;
 
-    const cleaveReach = 390;
+    const cleaveReach = isCounter ? (boss.revivesRemaining === 0 ? 310 : 250) : 390;
     let hits = 0;
     for (let i = 0; i < this.entities.length; i++) {
       const t = this.entities[i];
@@ -1501,36 +1535,42 @@ export class BattleEngine {
         t.hitFlash = 0.24;
         t.scaleX = 1.28;
         t.scaleY = 0.74;
-        this.addFloat(t.x, GROUND_Y + t.laneOffset - t.height - 16, `-50% (${halfHpDmg})`, '#fb7185', 1.04);
-        this.spawnSparkBurst(t.x, GROUND_Y + t.laneOffset - t.height * 0.5, 9, '#f43f5e');
+        this.addFloat(t.x, GROUND_Y + t.laneOffset - t.height - 16, `-50% (${halfHpDmg})`, '#fb7185', 1.02);
+        this.spawnSparkBurst(t.x, GROUND_Y + t.laneOffset - t.height * 0.5, isCounter ? 6 : 9, '#f43f5e');
         if (t.hp > 0) {
-          this.triggerKnockback(t, 185, 0.92);
+          this.triggerKnockback(t, isCounter ? 140 : 185, isCounter ? 0.75 : 0.92);
         }
         hits += 1;
       }
     }
 
-    if (boss.x + cleaveReach >= PLAYER_BASE_X - BASE_HIT_RADIUS) {
+    if (!isCounter && boss.x + cleaveReach >= PLAYER_BASE_X - BASE_HIT_RADIUS) {
       this.damagePlayerBase(Math.round(this.playerBaseMaxHp * 0.1));
     }
 
-    this.addFloat(boss.x + 120, GROUND_Y + boss.laneOffset - 150, 'Trảm 50% máu!', '#fda4af', 1.32);
+    this.addFloat(
+      boss.x + (isCounter ? 78 : 120),
+      GROUND_Y + boss.laneOffset - 150,
+      isCounter ? 'Phản trảm 50%!' : 'Trảm 50% máu!',
+      '#fda4af',
+      isCounter ? 1.15 : 1.32
+    );
     this.particles.push({
-      x: boss.x + 125,
+      x: boss.x + (isCounter ? 95 : 125),
       y: GROUND_Y + boss.laneOffset - 52,
       vx: 0,
       vy: 0,
       gravity: 0,
-      size: 56,
+      size: isCounter ? 42 : 56,
       color: '#e11d48',
       alpha: 0.96,
-      life: 0.45,
-      maxLife: 0.45,
+      life: 0.42,
+      maxLife: 0.42,
       shape: 'ring',
     });
-    this.spawnDust(boss.x + 140, GROUND_Y + boss.laneOffset, 16, '#fecdd3');
+    this.spawnDust(boss.x + 120, GROUND_Y + boss.laneOffset, isCounter ? 10 : 16, '#fecdd3');
     if (hits > 0) {
-      this.spawnSparkBurst(boss.x + 160, GROUND_Y + boss.laneOffset - 46, 20, '#f43f5e');
+      this.spawnSparkBurst(boss.x + 140, GROUND_Y + boss.laneOffset - 46, isCounter ? 12 : 20, '#f43f5e');
     }
   }
 
@@ -1621,7 +1661,12 @@ export class BattleEngine {
     hitEnemyBase: boolean,
     hitPlayerBase: boolean
   ): void {
-    const effectiveDmg = e.moraleTimer > 0 ? Math.round(e.damage * 1.25) : e.damage;
+    let effectiveDmg = e.moraleTimer > 0 ? Math.round(e.damage * 1.25) : e.damage;
+    // Chúa Tể Chiến Rìu: for every 1% HP lost, gain +1% attack damage
+    if (e.defId === 'axe_boss') {
+      const missingRatio = Math.max(0, Math.min(1, 1 - e.hp / Math.max(1, e.maxHp)));
+      effectiveDmg = Math.round(effectiveDmg * (1 + missingRatio));
+    }
 
     // Militia Lv.5 "Gậy Bóng Chày": melee home-run knockback at close range OR long-range baseball hit!
     if (e.side === 'player' && e.defId === 'militia' && e.evolution === 'b') {
@@ -2282,6 +2327,27 @@ export class BattleEngine {
       target.nextKbHp = target.kbRemaining > 1 ? target.maxHp * ((target.kbRemaining - 1) / target.knockbacks) : -1;
       this.triggerKnockback(target, target.isBoss ? 72 : 112, 0.85);
     }
+
+    // Chúa Tể Chiến Rìu counter-slashes 50% MAX HP when attacked by player troops!
+    if (
+      target.side === 'enemy' &&
+      target.defId === 'axe_boss' &&
+      target.hp > 0 &&
+      target.axeCleaveTimer <= 0 &&
+      target.chargeWindup <= 0
+    ) {
+      const hasFrontTarget = this.entities.some(
+        (u) =>
+          u.side === 'player' &&
+          u.hp > 0 &&
+          u.x - target.x >= -45 &&
+          u.x - target.x <= (target.revivesRemaining === 0 ? 310 : 250)
+      );
+      if (hasFrontTarget) {
+        target.chargeWindup = target.revivesRemaining === 0 ? 1.35 : target.revivesRemaining === 1 ? 2.5 : 3.2;
+        this.executeAxeHalfHpCleave(target, true);
+      }
+    }
   }
 
   private triggerKnockback(target: Entity, pushSpeed: number, jumpScale = 1): void {
@@ -2294,7 +2360,25 @@ export class BattleEngine {
     this.spawnDust(target.x, GROUND_Y + target.laneOffset, 6, '#e7e5e4');
   }
 
+  private getActiveAxeBoss(): Entity | undefined {
+    for (let i = 0; i < this.entities.length; i++) {
+      const e = this.entities[i];
+      if (e.side === 'enemy' && e.defId === 'axe_boss' && e.hp > 0) {
+        return e;
+      }
+    }
+    return undefined;
+  }
+
   private damageEnemyBase(dmg: number): void {
+    if (this.getActiveAxeBoss()) {
+      this.spawnSparkBurst(ENEMY_BASE_X + 66, GROUND_Y - 90, 4, '#c084fc');
+      if (this.time - this.baseImmuneFloatAt >= 0.72) {
+        this.baseImmuneFloatAt = this.time;
+        this.addFloat(ENEMY_BASE_X + 18, GROUND_Y - 188, 'Bất tử!', '#e879f9', 1.05);
+      }
+      return;
+    }
     this.enemyBaseHp = Math.max(0, this.enemyBaseHp - dmg);
     this.enemyBaseShake = Math.min(1, this.enemyBaseShake + 0.55);
     soundEngine.playBaseHit();
@@ -2471,7 +2555,46 @@ export class BattleEngine {
     ctx.scale(clampedScale, clampedScale);
 
     // 2. Enemy Nest & Player Fortress
+    const activeAxeBoss = this.getActiveAxeBoss();
     drawEnemyBase(ctx, this.stage.id, this.enemyBaseShake, this.time);
+
+    // Immortal barrier dome protecting the Zombie Nest while Chúa Tể Chiến Rìu is alive!
+    if (activeAxeBoss) {
+      const pulse = 0.88 + Math.sin(this.time * 5.5) * 0.12;
+      ctx.save();
+      // Subtle pulsing energy tether linking the boss to the protected nest
+      ctx.strokeStyle = `rgba(192, 132, 252, ${0.28 + Math.sin(this.time * 8) * 0.1})`;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.moveTo(ENEMY_BASE_X, GROUND_Y - 120);
+      ctx.quadraticCurveTo(
+        (ENEMY_BASE_X + activeAxeBoss.x) * 0.5,
+        GROUND_Y - 210,
+        activeAxeBoss.x,
+        GROUND_Y + activeAxeBoss.laneOffset - 96
+      );
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Translucent violet-crimson shield dome around the nest
+      ctx.fillStyle = `rgba(168, 85, 247, ${0.14 * pulse})`;
+      ctx.strokeStyle = `rgba(232, 121, 249, ${0.78 * pulse})`;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(ENEMY_BASE_X, GROUND_Y - 20, 128, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(244, 63, 94, ${0.42 * pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ENEMY_BASE_X, GROUND_Y - 20, 114, Math.PI * 1.04, -0.04, false);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawPlayerBase(
       ctx,
       this.playerBaseHp / this.playerBaseMaxHp,
@@ -2688,8 +2811,17 @@ export class BattleEngine {
     }
 
     // 9. Diegetic overhead Base HP bars right above the fortress and crypt
-    this.drawBaseHpBar(ctx, ENEMY_BASE_X, GROUND_Y - 262, this.enemyBaseHp, this.enemyBaseMaxHp, 'Ổ XÁC SỐNG', '#ef4444');
-    this.drawBaseHpBar(ctx, PLAYER_BASE_X, GROUND_Y - 364, this.playerBaseHp, this.playerBaseMaxHp, 'CĂN CỨ', '#22c55e');
+    this.drawBaseHpBar(
+      ctx,
+      ENEMY_BASE_X,
+      GROUND_Y - 262,
+      this.enemyBaseHp,
+      this.enemyBaseMaxHp,
+      activeAxeBoss ? 'Ổ XÁC SỐNG • BẤT TỬ' : 'Ổ XÁC SỐNG',
+      activeAxeBoss ? '#a855f7' : '#ef4444',
+      Boolean(activeAxeBoss)
+    );
+    this.drawBaseHpBar(ctx, PLAYER_BASE_X, GROUND_Y - 364, this.playerBaseHp, this.playerBaseMaxHp, 'CĂN CỨ', '#22c55e', false);
 
     ctx.restore();
 
@@ -2710,7 +2842,8 @@ export class BattleEngine {
     hp: number,
     maxHp: number,
     label: string,
-    color: string
+    color: string,
+    immune = false
   ): void {
     const w = 136;
     const h = 16;
@@ -2724,11 +2857,11 @@ export class BattleEngine {
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#181411';
     ctx.strokeText(label, x, y - 6);
-    ctx.fillStyle = '#fef3c7';
+    ctx.fillStyle = immune ? '#f0abfc' : '#fef3c7';
     ctx.fillText(label, x, y - 6);
 
     // Bar frame
-    ctx.fillStyle = '#181411';
+    ctx.fillStyle = immune ? '#7e22ce' : '#181411';
     ctx.beginPath();
     ctx.roundRect(bx - 3, y - 3, w + 6, h + 6, 8);
     ctx.fill();
@@ -2750,7 +2883,7 @@ export class BattleEngine {
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#181411';
     ctx.lineWidth = 3;
-    const txt = `${Math.ceil(hp)}/${maxHp}`;
+    const txt = immune ? 'BẤT TỬ' : `${Math.ceil(hp)}/${maxHp}`;
     ctx.strokeText(txt, x, y + 12.5);
     ctx.fillText(txt, x, y + 12.5);
     ctx.restore();
